@@ -2076,14 +2076,14 @@ window.upSignOut=function(){var s=AC.sess;AC.sess&&acall({action:"logout",sessio
 function init(){if(ready)return;ready=true;google.accounts.id.initialize({client_id:cid,callback:function(r){acall({action:"google",credential:r.credential}).then(acok).catch(function(er){AC.msg=er.message;draw()})}})}
 function paint(){var b=document.getElementById("g_btn");if(!b||b.firstChild)return;
 if(window.google&&google.accounts&&google.accounts.id){init();google.accounts.id.renderButton(b,{theme:"outline",size:"large",text:"continue_with",shape:"pill",width:260})}
-else if(!loading){loading=true;var s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=function(){paint()};s.onerror=function(){loading=false;b.innerHTML='<span class="m">Google sign-in could not load. Use the email code.</span>'};document.head.appendChild(s)}}
+else if(!loading){loading=true;var s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=function(){paint()};s.onerror=function(){loading=false;b.innerHTML='<span class="m">Google sign-in could not load here. Use your phone number instead.</span>'};document.head.appendChild(s)}}
 new MutationObserver(paint).observe(ov,{childList:true,subtree:true});paint()})();
 
 ov.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||/INPUT|SELECT/.test(t.tagName))return;var a=t.dataset.a;if(a.indexOf("al_")!==0&&a.indexOf("ph_")!==0)return;
 var fail=function(er){AC.msg=er.message;draw()},v=function(i){var x=$("#"+i);return x?x.value.trim():""},S0={session:AC.sess};
 if(a==="al_req"){AC.em=v("al_email").toLowerCase();acall({action:"request",email:AC.em}).then(function(){AC.step="code";AC.msg="If the address is valid, a code and link are on their way. Check spam.";draw()}).catch(fail)}
 else if(a==="al_code"){acall({action:"verifycode",email:AC.em,code:v("al_code")}).then(acok).catch(fail)}
-else if(a==="al_google"){AC.msg="Google sign-in is not set up yet. Use the email code for now.";draw()}
+else if(a==="al_google"){AC.msg="Google sign-in is not set up yet. Use your phone number for now.";draw()}
 else if(a==="al_out"){acall({action:"logout",session:AC.sess}).catch(function(){}).then(function(){acclear();draw()})}
 else if(a==="al_outall"){acall({action:"logoutall",session:AC.sess}).catch(function(){}).then(function(){acclear();draw()})}
 else if(a==="al_save"){acall({action:"prefs",session:AC.sess,prefs:{email:$("#al_em").checked,remind:$("#al_rm").checked,wa:$("#al_wa").checked}}).then(function(j){acset(j);AC.msg="Saved.";draw()}).catch(fail)}
