@@ -124,9 +124,8 @@ export async function verifyPhoneProof(b) {
   return checkSmsCode(b && b.phone, b && b.code);
 }
 
-export async function verifyGoogle(credential, clientId) {
-  const aud = env("GOOGLE_CLIENT_ID") || clientId;
-  if (!aud) throw Object.assign(new Error("Google sign-in is not set up yet."), { status: 503 });
+export async function verifyGoogle(credential) {
+  const aud = env("GOOGLE_CLIENT_ID") || "593115907233-kksfrdfc8bmr34t7ku9tufi5ls797f0l.apps.googleusercontent.com";
   let payload;
   try {
     ({ payload } = await jwtVerify(String(credential || ""), keyset(GOOGLE_JWKS_URL()), {
@@ -137,7 +136,7 @@ export async function verifyGoogle(credential, clientId) {
   } catch {
     throw Object.assign(new Error("Google sign-in could not be verified. Please try again."), { status: 401 });
   }
-  if (!payload.email || payload.email_verified === false) throw Object.assign(new Error("Your Google account email is not verified."), { status: 401 });
+  if (!payload.sub || !payload.email || payload.email_verified !== true) throw Object.assign(new Error("Your Google account email is not verified."), { status: 401 });
   return { sub: payload.sub, email: String(payload.email).toLowerCase(), name: payload.name || "" };
 }
 
@@ -167,11 +166,12 @@ export function isAdmin(req) {
 }
 // Staff pass key check with a lockout: 8 wrong tries from one address blocks it for 15 minutes.
 export async function requireAdmin(req, context) {
+  if (env("ADMIN_TOKEN").length < 8) throw Object.assign(new Error("The staff password is not configured on the server."), { status: 503 });
+  if (!req.headers.get("authorization")?.startsWith("Bearer ")) throw Object.assign(new Error("Enter the staff password to sign in."), { status: 401 });
   const k = "adminfail/" + hash(ip(req, context)), r = await getJSON(k), win = 15 * 60 * 1000;
   const blocked = r && Date.now() - r.t < win && r.n >= 8;
   if (blocked) throw Object.assign(new Error("Too many wrong pass keys. Try again in 15 minutes."), { status: 429 });
   if (isAdmin(req)) return;
-  if (!env("ADMIN_TOKEN")) throw Object.assign(new Error("The staff pass key is not set on the server yet (ADMIN_TOKEN)."), { status: 503 });
   const n = r && Date.now() - r.t < win ? r : { n: 0, t: Date.now() };
   n.n++; await setJSON(k, n);
   throw Object.assign(new Error("The pass key is not correct."), { status: 401 });
