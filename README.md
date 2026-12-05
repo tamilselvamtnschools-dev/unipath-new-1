@@ -1,6 +1,6 @@
 # UniPath World
 
-Study-abroad and India admissions guide (`index.html`) with its own server on Netlify (`netlify/functions`).
+Study-abroad and India admissions guide (`unipath/index.html`) with its own server on Netlify (`netlify/functions`).
 
 The site works without the server. When the functions are deployed, the page detects them and switches the
 server features on by itself: sign-in, automatic backup, "Apply through UniPath", application status and the staff
@@ -24,7 +24,8 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
 ## Setup on Netlify (one time)
 
 1. **Connect this repository** in Netlify: *Add new site → Import an existing project → GitHub → unipath-new-1*.
-   Leave the build command empty; the publish directory is `.` (already set in `netlify.toml`).
+   Leave the build command empty and publish `unipath` (already set in `netlify.toml`). This folder contains
+   the static site as-is; the Netlify Functions remain outside it and deploy separately.
 2. **MSG91 (sends the SMS codes)** at <https://msg91.com>:
    1. Sign up and complete **DLT registration** for India (business details, sender ID / header and an OTP
       message template). MSG91 guides you through it; approval can take a day or two.
@@ -61,14 +62,14 @@ Students see the status, the message, how many documents were verified, and whic
 *Check status*. Their vault documents (4 MB or smaller each, up to 30) and an application summary are uploaded
 automatically when they apply; *Send documents* sends any new ones later.
 
-## Settings in `index.html` (`UNIPATH_CONFIG`)
+## Settings in `unipath/index.html` (`UNIPATH_CONFIG`)
 
 - `firebase` – optional fallback only (Firebase phone codes when the server is off). Leave empty when using MSG91.
 - `requirePhoneVerification` – controls SMS verification in offline mode if Firebase is configured. Applications sent through the server always require a verified mobile number.
 - `applyEmail` / `applyWhatsApp` – only used when the server is off: where offline applications are sent.
 - `googleWebClientId` – Google sign-in.
 
-`site-config.js` sets `backend: "auto"` (recommended), `true` (always on) or `false` (always off).
+`unipath/site-config.js` sets `backend: "auto"` (recommended), `true` (always on) or `false` (always off).
 
 ## Local development
 
