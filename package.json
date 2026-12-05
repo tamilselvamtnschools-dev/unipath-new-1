@@ -1,0 +1,11 @@
+{
+  "name": "unipath-world",
+  "private": true,
+  "type": "module",
+  "description": "UniPath World website and its Netlify server functions",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12",
+    "jose": "^6.3.0"
+  }
+}
