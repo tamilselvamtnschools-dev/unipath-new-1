@@ -28,7 +28,7 @@ const actions = {
     return login(u);
   },
   async google(b) {
-    const g = await verifyGoogle(b.credential, b.clientId);
+    const g = await verifyGoogle(b.credential);
     const u = await upsert("g:" + g.sub, { email: g.email, name: g.name });
     return login(u);
   },

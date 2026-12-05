@@ -12,7 +12,7 @@ admin panel.
 |---|---|
 | `auth` | Sign in with a phone number (SMS code via MSG91) or Google; sessions; alert settings; phone-linked backups; account deletion |
 | `backup` | Backup and restore of a student's data and vault files under a private recovery code |
-| `submit-application` | A signed-in student sends an application to the UniPath team |
+| `submit-application` | A signed-in student with an SMS-verified mobile number sends an application to the UniPath team |
 | `upload-document` | Students add documents to an application they sent |
 | `application-status` | Students check the status the team set |
 | `admin-data` | Staff panel: applications, documents, statuses, verified university data |
@@ -49,7 +49,7 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
 ## Staff admin panel
 
 Open the site's footer link **Staff login** (or `/#centre/admin`) and enter the staff pass key (`ADMIN_TOKEN`).
-After 8 wrong pass keys from one device, that device is locked out for 15 minutes.
+After 8 wrong pass keys from one IP address, that address is locked out for 15 minutes. Reloading the page requires signing in again.
 
 - **Applications:** every application sent through UniPath, newest first, with how many documents still need checking.
 - **View:** the student's full profile, statement of purpose, achievements and every uploaded document.
@@ -64,7 +64,7 @@ automatically when they apply; *Send documents* sends any new ones later.
 ## Settings in `index.html` (`UNIPATH_CONFIG`)
 
 - `firebase` – optional fallback only (Firebase phone codes when the server is off). Leave empty when using MSG91.
-- `requirePhoneVerification` – `true` makes students verify their phone before applying through UniPath.
+- `requirePhoneVerification` – controls SMS verification in offline mode if Firebase is configured. Applications sent through the server always require a verified mobile number.
 - `applyEmail` / `applyWhatsApp` – only used when the server is off: where offline applications are sent.
 - `googleWebClientId` – Google sign-in.
 
