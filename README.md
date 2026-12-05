@@ -42,7 +42,7 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
    | `MSG91_AUTHKEY` | Your MSG91 auth key |
    | `MSG91_TEMPLATE_ID` | Your MSG91 OTP template ID |
    | `ADMIN_TOKEN` | The staff pass key for the admin panel (at least 8 characters). Never put it in the code: this repository is public. |
-   | `GOOGLE_CLIENT_ID` | Optional: your Google sign-in web client ID (the page already has one in `UNIPATH_CONFIG`) |
+   | `GOOGLE_CLIENT_ID` | Optional override for the Google web client ID. If set, it must match `googleWebClientId` in `UNIPATH_CONFIG`. |
 
 4. **Redeploy** (*Deploys → Trigger deploy*). Open the site, then *My Centre → Admin*, enter `ADMIN_TOKEN`, and press
    *Check system health* to confirm everything shows Ready.
@@ -70,6 +70,12 @@ automatically when they apply; *Send documents* sends any new ones later.
 - `googleWebClientId` – Google sign-in.
 
 `unipath/site-config.js` sets `backend: "auto"` (recommended), `true` (always on) or `false` (always off).
+
+## Google sign-in setup
+
+**Continue with Google** is available on the welcome screen and in **My Centre → Account** when the UniPath server is connected. Guests can still use **Enter UniPath** without an account. Google sign-in does not replace the mobile verification required to submit an application.
+
+In Google Cloud, the web OAuth client must list the site's origin under **Authorized JavaScript origins**. Use `https://connectunipath.netlify.app` for production; testing on a different origin requires that origin to be authorized separately. If Google shows an origin mismatch, check this list and make sure the browser and server use the same web client ID. Leave `googleWebClientId` empty to hide Google sign-in.
 
 ## Local development
 
