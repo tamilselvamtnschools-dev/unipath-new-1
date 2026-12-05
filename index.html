@@ -36,9 +36,8 @@ window.UNIPATH_CONFIG = {
      students straight to the official portal with their saved package instead. WhatsApp: digits with country code. */
   "applyEmail": "",
   "applyWhatsApp": "",
-  /* Phone verification by SMS code on the Apply page. Uses the UniPath server when it is on; otherwise
-     Firebase Phone Authentication: paste your Firebase web app config here (console.firebase.google.com >
-     Project settings > Your apps), enable Phone sign-in, and add this site's domain under Authorized domains. */
+  /* SMS codes (phone sign-in, phone verification, phone backup) are sent by the UniPath server through MSG91;
+     set MSG91_AUTHKEY and MSG91_TEMPLATE_ID in Netlify. "firebase" is only an optional fallback: leave it empty. */
   "firebase": { "apiKey": "", "authDomain": "", "projectId": "", "appId": "" },
   "requirePhoneVerification": true,
   "googleWebClientId": "593115907233-kksfrdfc8bmr34t7ku9tufi5ls797f0l.apps.googleusercontent.com"
@@ -2030,7 +2029,7 @@ var _bkv=bkv;VIEWS.backup=function(){return _bkv().replace("</h2>","</h2>"+pbv()
 ov.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||String(t.dataset.a).indexOf("pb_")!==0)return;e.stopPropagation();var a=t.dataset.a;
 function f(er){PB.msg=er.message;draw()}
 if(a==="pb_send"){var v=(($("#pb_num")||{}).value||"").trim();PB.phone=v;PB.msg="Sending OTP…";draw();fbStart(v).then(function(j){PB.fst=j;PB.step="code";PB.masked=j.masked||"your number";PB.msg="OTP sent. It is valid for 10 minutes.";draw()}).catch(f)}
-else if(a==="pb_verify"){var c=(($("#pb_code")||{}).value||"").trim();PB.msg="Checking…";draw();fbConfirm(PB.fst,c).then(function(tk){return pcall({action:"otpcheck",idToken:tk})}).then(function(j){PB.fresh=false;PB.ptoken=j.ptoken;PB.linked=!!j.linked;PB.code=j.code||"";PB.masked=j.masked||PB.masked;PB.step="done";
+else if(a==="pb_verify"){var c=(($("#pb_code")||{}).value||"").trim();PB.msg="Checking…";draw();fbConfirm(PB.fst,c).then(function(tk){return pcall(Object.assign({action:"otpcheck"},tk))}).then(function(j){PB.fresh=false;PB.ptoken=j.ptoken;PB.linked=!!j.linked;PB.code=j.code||"";PB.masked=j.masked||PB.masked;PB.step="done";
 if(j.linked){PB.msg="Number verified.";draw();return}
 PB.fresh=true;PB.msg="Number verified. Backing up…";draw();
 return bksave().then(function(){if(!BK.code)throw new Error("The backup did not finish. Try again.");return pcall({action:"link",ptoken:PB.ptoken,code:BK.code})}).then(function(){PB.linked=true;PB.code=BK.code;PB.msg="Backed up and linked to "+PB.masked+". Next time, verify this number to restore.";draw()})}).catch(function(er){if(PB.step==="done")PB.step="";f(er)})}
@@ -2249,12 +2248,15 @@ ov.addEventListener("change",function(e){var t=e.target,a=t.dataset.a;if(a==="st
 var PV={step:"",phone:"",masked:"",msg:"",conf:null,until:0,busy:false};
 function pvCfg(){return window.UNIPATH_CONFIG||{}}
 function pvFbOn(){var f=pvCfg().firebase||{};return!!(f.apiKey&&f.authDomain&&f.projectId)}
-function pvMode(){return pvFbOn()?((window.UP_CONFIG||{}).backend===true?"server":"firebase"):""}
+function pvMode(){return(window.UP_CONFIG||{}).backend===true?"server":pvFbOn()?"firebase":""}
 /* Shared SMS-code helpers (Firebase). fbStart sends the code; fbConfirm checks it and returns a signed proof (ID token). */
-function fbStart(raw){var n=pvNorm(raw);if(!n)return Promise.reject(new Error("Enter a valid mobile number: 10 digits for India, or + and the country code."));if(!pvFbOn())return Promise.reject(new Error("Phone codes are not set up on this site yet."));
+function fbStart(raw){var n=pvNorm(raw);if(!n)return Promise.reject(new Error("Enter a valid mobile number: 10 digits for India, or + and the country code."));
+if(pvMode()==="server")return pcall({action:"otpsend",phone:n}).then(function(j){return{server:1,phone:n,masked:j.masked||pvMask(n)}});
+if(!pvFbOn())return Promise.reject(new Error("Phone codes are not set up on this site yet."));
 return pvFirebase().then(function(au){return au.signInWithPhoneNumber(n,window.pvVerifier)}).then(function(c){return{conf:c,phone:n,masked:pvMask(n)}}).catch(function(e){if(window.pvVerifier){try{window.pvVerifier.clear()}catch(x){}window.pvVerifier=null;pvFb=null}throw new Error(pvErr(e))})}
-function fbConfirm(st,code){var c=String(code||"").replace(/\D/g,"");if(!st||!st.conf)return Promise.reject(new Error("Please ask for a new code."));if(c.length<4)return Promise.reject(new Error("Enter the code from the SMS."));
-return st.conf.confirm(c).then(function(r){return r.user.getIdToken()}).then(function(t){try{firebase.auth().signOut()}catch(e){}return t}).catch(function(e){throw new Error(pvErr(e))})}
+function fbConfirm(st,code){var c=String(code||"").replace(/\D/g,"");if(!st||!(st.conf||st.server))return Promise.reject(new Error("Please ask for a new code."));if(c.length<4)return Promise.reject(new Error("Enter the code from the SMS."));
+if(st.server)return Promise.resolve({phone:st.phone,code:c});
+return st.conf.confirm(c).then(function(r){return r.user.getIdToken()}).then(function(t){try{firebase.auth().signOut()}catch(e){}return{idToken:t}}).catch(function(e){throw new Error(pvErr(e))})}
 function pvNorm(v){var d=String(v||"").replace(/[^\d+]/g,"");if(!d)return"";if(d[0]!=="+"){d=d.replace(/^0+/,"");if(d.length===10)d="+91"+d;else if(d.length===12&&d.indexOf("91")===0)d="+"+d;else return""}return/^\+[1-9]\d{7,14}$/.test(d)?d:""}
 function pvMask(n){return n.slice(0,3)+" ••••• "+n.slice(-3)}
 function pvOk(){var p=prof(),n=pvNorm(p.phone);return!!(n&&p.phoneVerified===n)}
@@ -2276,13 +2278,13 @@ fbStart(n).then(function(r){PV.conf=r;PV.masked=r.masked;PV.busy=false;PV.step="
 .catch(function(e){PV.busy=false;PV.msg=e.message;draw()})}
 function pvCheck(){var c=(($("#pv_code")||{}).value||"").replace(/\D/g,"");if(c.length<4){PV.msg="Enter the code from the SMS.";draw();return}
 PV.busy=true;PV.msg="Checking…";draw();
-var go=fbConfirm(PV.conf,c).then(function(t){if(pvMode()==="server")return pcall({action:"otpcheck",idToken:t}).then(function(j){if(j.phone&&j.phone!==PV.phone)throw new Error("The verified number does not match.")})});
+var go=fbConfirm(PV.conf,c).then(function(t){if(pvMode()==="server")return pcall(Object.assign({action:"otpcheck"},t)).then(function(j){if(j.phone&&j.phone!==PV.phone)throw new Error("The verified number does not match.")})});
 go.then(function(){var p=prof();p.phone=PV.phone;p.phoneVerified=PV.phone;p.phoneVerifiedAt=new Date().toISOString().slice(0,10);save();PV.busy=false;PV.step="";PV.conf=null;PV.msg="";draw()})
 .catch(function(e){PV.busy=false;PV.msg=e.message||pvErr(e);draw()})}
 function pvv(){var p=prof(),mode=pvMode(),h='<div class="c" id="pv"><b>📱 Verify your phone number</b>';
 if(pvOk())return h+'<p class="m"><span class="tg full">✓ Verified</span> <b class="notranslate">'+esc(p.phoneVerified)+'</b> on '+esc(p.phoneVerifiedAt||"")+'. Universities and the UniPath team can reach you on this number.</p><div class="row"><button class="b" data-a="pv_change">Use another number</button></div></div>';
 h+='<p class="m">We send a one-time code by SMS to prove the number is yours. '+(mode?'You need a verified number to apply through UniPath.':'')+'</p>';
-if(!mode)return h+'<p class="m"><span class="tg part">Not switched on</span> '+(location.protocol==="file:"?'SMS codes cannot be sent from a page opened as a file. They work on the live UniPath website once Firebase is set up.':'Phone verification is not set up on this site yet.')+' You can still apply without it.</p></div>';
+if(!mode)return h+'<p class="m"><span class="tg part">Not switched on</span> '+(location.protocol==="file:"?'SMS codes cannot be sent from a page opened as a file. They work on the live UniPath website.':'Phone verification is not set up on this site yet.')+' You can still apply without it.</p></div>';
 if(PV.step==="code")h+='<p class="m">Code sent to <b class="notranslate">'+esc(PV.masked)+'</b>.</p><div class="row"><input id="pv_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code" style="width:160px"><button class="b p" data-a="pv_verify"'+(PV.busy?" disabled":"")+'>Verify</button><button class="b" data-a="pv_send"'+(PV.busy?" disabled":"")+'>Resend code</button><button class="b" data-a="pv_change">Change number</button></div>';
 else h+='<div class="row"><input id="pv_num" type="tel" autocomplete="tel" placeholder="98765 43210 or +44 7700 900123" value="'+esc(PV.phone||p.phone||"")+'" style="flex:1"><button class="b p" data-a="pv_send"'+(PV.busy?" disabled":"")+'>Send code</button></div><p class="m">India: type the 10 digits. Other countries: start with + and the country code. Standard SMS rates may apply.</p>';
 return h+(PV.msg?'<p class="m" role="status" aria-live="polite">'+esc(PV.msg)+'</p>':"")+'</div>'}
@@ -2295,16 +2297,16 @@ function pvNeed(){if(!pvMode()||pvCfg().requirePhoneVerification===false||pvOk()
 /* ---- Sign in with a phone number (Account page) ---- */
 var LP={step:"",st:null,phone:"",msg:"",busy:false};
 function lpv(m){var h='<h2>Account &amp; alerts</h2><div class="c"><b>Sign in</b><p class="m">No password. Sign in with your mobile number (we text you a code) or with Google. Signing in turns on automatic backup and lets you apply through UniPath.</p>';
-if(!pvFbOn())h+='<p class="m"><span class="tg part">Phone sign-in not set up</span> Add the Firebase settings in UNIPATH_CONFIG to turn it on.</p>';
+if(!pvMode())h+='<p class="m"><span class="tg part">Phone sign-in not available here</span> It works on the live UniPath website. You can use Google below.</p>';
 else if(LP.step==="code")h+='<p class="m">Code sent to <b class="notranslate">'+esc(LP.st.masked)+'</b>.</p><div class="row"><input id="lp_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code" style="width:160px"><button class="b p" data-a="lp_ver"'+(LP.busy?" disabled":"")+'>Verify and sign in</button><button class="b" data-a="lp_back">Change number</button></div>';
 else h+='<div class="row"><input id="lp_num" type="tel" autocomplete="tel" placeholder="98765 43210 or +44 7700 900123" value="'+esc(LP.phone)+'" style="flex:1"><button class="b p" data-a="lp_send"'+(LP.busy?" disabled":"")+'>Text me a code</button></div><p class="m">India: type the 10 digits. Other countries: start with + and the country code.</p>';
 return h+gbox()+(LP.msg?'<p class="m" role="status" aria-live="polite">'+esc(LP.msg)+'</p>':"")+m+'</div>'}
 function lpSend(){LP.phone=(($("#lp_num")||{}).value||"").trim();LP.busy=true;LP.msg="Sending code…";draw();fbStart(LP.phone).then(function(r){LP.st=r;LP.busy=false;LP.step="code";LP.msg="Code sent by SMS.";draw();setTimeout(function(){var i=$("#lp_code");if(i)i.focus()},50)}).catch(function(e){LP.busy=false;LP.msg=e.message;draw()})}
-function lpVer(){var c=($("#lp_code")||{}).value;LP.busy=true;LP.msg="Signing in…";draw();fbConfirm(LP.st,c).then(function(t){return acall({action:"phonelogin",idToken:t})}).then(function(j){LP.step="";LP.st=null;LP.busy=false;LP.msg="";AC.msg="";var p=prof();if(j.phone){p.phone=j.phone;p.phoneVerified=j.phone;p.phoneVerifiedAt=new Date().toISOString().slice(0,10)}acok(j)}).catch(function(e){LP.busy=false;LP.msg=e.message;draw()})}
+function lpVer(){var c=($("#lp_code")||{}).value;LP.busy=true;LP.msg="Signing in…";draw();fbConfirm(LP.st,c).then(function(t){return acall(Object.assign({action:"phonelogin"},t))}).then(function(j){LP.step="";LP.st=null;LP.busy=false;LP.msg="";AC.msg="";var p=prof();if(j.phone){p.phone=j.phone;p.phoneVerified=j.phone;p.phoneVerifiedAt=new Date().toISOString().slice(0,10)}acok(j)}).catch(function(e){LP.busy=false;LP.msg=e.message;draw()})}
 ov.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||!/^(lp_|ph_send$|ph_ver$)/.test(t.dataset.a))return;e.stopPropagation();var a=t.dataset.a;
 if(a==="lp_send")lpSend();else if(a==="lp_ver")lpVer();else if(a==="lp_back"){LP.step="";LP.msg="";draw()}
 else if(a==="ph_send"){var v=(($("#ph_num")||{}).value||"").trim();AC.msg="Sending code…";draw();fbStart(v).then(function(r){AC.pst=r;AC.pstep="code";AC.msg="A code was sent by SMS to "+r.masked+".";draw()}).catch(function(er){AC.msg=er.message;draw()})}
-else if(a==="ph_ver"){fbConfirm(AC.pst,(($("#ph_code")||{}).value||"")).then(function(tk){return acall({action:"phoneverify",session:AC.sess,idToken:tk})}).then(function(j){AC.pstep="";AC.pst=null;acset(j);AC.msg="Phone number verified.";draw()}).catch(function(er){AC.msg=er.message;draw()})}},true);
+else if(a==="ph_ver"){fbConfirm(AC.pst,(($("#ph_code")||{}).value||"")).then(function(tk){return acall(Object.assign({action:"phoneverify",session:AC.sess},tk))}).then(function(j){AC.pstep="";AC.pst=null;acset(j);AC.msg="Phone number verified.";draw()}).catch(function(er){AC.msg=er.message;draw()})}},true);
 ov.addEventListener("keydown",function(e){if(e.key!=="Enter")return;if(e.target.id==="lp_num"){e.preventDefault();e.stopPropagation();lpSend()}else if(e.target.id==="lp_code"){e.preventDefault();e.stopPropagation();lpVer()}},true);
 
 /* ---- Staff document review (Admin panel) and automatic document upload with applications ---- */
@@ -2330,7 +2332,7 @@ var ok=0,big=(vlt||[]).filter(function(f){return f.size>4000000}).length;
 items.reduce(function(pr,f){return pr.then(function(){return b64(f.blob).then(function(dd){return fetch("/.netlify/functions/upload-document",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.sentId,token:a.token,name:f.name,data:dd})}).then(function(r){if(r.ok){ok++;if(f.id==="_summary")a.sumSent=1;else sent.push(f.id)}})}).catch(function(){})})},Promise.resolve()).then(function(){save();
 alert("Sent "+ok+" of "+items.length+" document(s) to the UniPath team for checking."+(big?" "+big+" file(s) over 4 MB were skipped; please make them smaller and send again.":"")+(ok<items.length?" Tap “Send documents” to try the rest again.":""));stat(k)})}
 /* Explain clearly when the copy is running without the server (e.g. opened as a file) */
-function srvNote(what){var f=location.protocol==="file:";return'<div class="c" style="border-color:#e0a63a;background:rgba(224,166,58,.12)"><b>⚠ '+what+' needs the live UniPath website</b><p class="m">'+(f?"You opened this page as a file on your device, so it is not connected to the UniPath server or to Firebase (which sends the SMS codes).":"The UniPath server is not connected to this copy of the site.")+' This works on your website on Netlify once the server is deployed, the Firebase settings are added and ADMIN_TOKEN is set. Everything else on this page still works here.</p></div>'}
+function srvNote(what){var f=location.protocol==="file:";return'<div class="c" style="border-color:#e0a63a;background:rgba(224,166,58,.12)"><b>⚠ '+what+' needs the live UniPath website</b><p class="m">'+(f?"You opened this page as a file on your device, so it is not connected to the UniPath server (which sends the SMS codes).":"The UniPath server is not connected to this copy of the site.")+' This works on your website on Netlify once the server is deployed and its MSG91 and ADMIN_TOKEN settings are added. Everything else on this page still works here.</p></div>'}
 var _adx=VIEWS.admin;VIEWS.admin=function(){var h=_adx();return(window.UP_CONFIG||{}).backend===true?h:srvNote("The admin panel")+h};
 
 vload();addEventListener("hashchange",route);route();

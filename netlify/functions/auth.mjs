@@ -1,7 +1,7 @@
 // Sign-in and account: phone (Firebase SMS code), Google, sessions, alert settings, phone-linked backups.
 import {
   handler, body, json, fail, env, getJSON, setJSON, del, listKeys, now, token, hash, maskPhone,
-  verifyFirebasePhone, verifyGoogle, newSession, requireUser, sessionUser, limit, ip, cleanCode, validCode,
+  verifyPhoneProof, sendSmsCode, smsReady, verifyGoogle, newSession, requireUser, sessionUser, limit, ip, cleanCode, validCode,
 } from "../lib/util.mjs";
 
 const pub = (u, extra = {}) => ({ email: u.email || u.phone || "", phone: u.phone || "", name: u.name || "", prefs: u.prefs || {}, vphone: u.vphone || "", code: u.code || "", ...extra });
@@ -23,7 +23,7 @@ async function login(u) {
 const actions = {
   // ---- Signing in ----
   async phonelogin(b) {
-    const phone = await verifyFirebasePhone(b.idToken);
+    const phone = await verifyPhoneProof(b);
     const u = await upsert("p:" + phone, { phone, vphone: phone });
     return login(u);
   },
@@ -56,9 +56,9 @@ const actions = {
   },
 
   // ---- Verifying a phone number for an account (alerts) ----
-  async phonesend() { return { ok: true, firebase: true }; },
+  async phonesend(b, req, context) { const p = await sendSmsCode(b.phone, req, context); return { ok: true, masked: maskPhone(p) }; },
   async phoneverify(b) {
-    const u = await requireUser(b.session), phone = await verifyFirebasePhone(b.idToken);
+    const u = await requireUser(b.session), phone = await verifyPhoneProof(b);
     u.vphone = phone; delete u._sess; await setJSON("users/" + u.uid, u);
     return pub(u);
   },
@@ -69,9 +69,9 @@ const actions = {
   },
 
   // ---- Phone-linked backup (no account needed) ----
-  async otpsend() { return { ok: true, firebase: true }; },
+  async otpsend(b, req, context) { const p = await sendSmsCode(b.phone, req, context); return { ok: true, masked: maskPhone(p) }; },
   async otpcheck(b) {
-    const phone = await verifyFirebasePhone(b.idToken);
+    const phone = await verifyPhoneProof(b);
     const pt = token(24), link = await getJSON("phones/" + phone);
     await setJSON("ptokens/" + hash(pt), { phone, exp: Date.now() + 30 * 60 * 1000 });
     return { ok: true, phone, masked: maskPhone(phone), ptoken: pt, linked: !!link?.code, code: link?.code || "" };
@@ -114,11 +114,11 @@ const actions = {
 };
 
 export default handler(async (req, context) => {
-  if (req.method === "GET") return json({ ok: true, service: "auth", phone: !!env("FIREBASE_PROJECT_ID"), email: false });
+  if (req.method === "GET") return json({ ok: true, service: "auth", sms: smsReady() ? "msg91" : env("FIREBASE_PROJECT_ID") ? "firebase" : "", email: false });
   if (req.method !== "POST") return fail("Method not allowed", 405);
   const b = await body(req, 200_000), fn = actions[b.action];
   if (!fn) return fail("Unknown action.", 400);
   if (/^(phonelogin|google|otpcheck|phoneverify|link)$/.test(b.action)) await limit("auth:" + ip(req, context), 40, 10 * 60 * 1000);
-  const r = await fn(b);
+  const r = await fn(b, req, context);
   return r instanceof Response ? r : json(r);
 });

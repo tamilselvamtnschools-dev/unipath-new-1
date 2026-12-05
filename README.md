@@ -10,7 +10,7 @@ admin panel.
 
 | Function | Purpose |
 |---|---|
-| `auth` | Sign in with a phone number (Firebase SMS code) or Google; sessions; alert settings; phone-linked backups; account deletion |
+| `auth` | Sign in with a phone number (SMS code via MSG91) or Google; sessions; alert settings; phone-linked backups; account deletion |
 | `backup` | Backup and restore of a student's data and vault files under a private recovery code |
 | `submit-application` | A signed-in student sends an application to the UniPath team |
 | `upload-document` | Students add documents to an application they sent |
@@ -25,18 +25,21 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
 
 1. **Connect this repository** in Netlify: *Add new site → Import an existing project → GitHub → unipath-new-1*.
    Leave the build command empty; the publish directory is `.` (already set in `netlify.toml`).
-2. **Firebase phone codes** (sends the SMS codes):
-   1. Create a project at <https://console.firebase.google.com>.
-   2. *Build → Authentication → Sign-in method*: enable **Phone**.
-   3. *Authentication → Settings → Authorized domains*: add your Netlify domain (e.g. `your-site.netlify.app`) and any custom domain.
-   4. *Project settings → Your apps → Web app*: copy `apiKey`, `authDomain`, `projectId`, `appId` into the
-      `"firebase"` block of `UNIPATH_CONFIG` near the top of `index.html`. These values are public by design.
-   5. SMS sending needs the Firebase **Blaze** (pay-as-you-go) plan; check Firebase's current SMS prices.
+2. **MSG91 (sends the SMS codes)** at <https://msg91.com>:
+   1. Sign up and complete **DLT registration** for India (business details, sender ID / header and an OTP
+      message template). MSG91 guides you through it; approval can take a day or two.
+   2. Create an **OTP template** whose text contains `##OTP##` (for example
+      `##OTP## is your UniPath verification code. It is valid for 10 minutes.`), linked to your approved DLT template.
+      Copy its **template ID**.
+   3. Create an **Auth key** (API → Auth key). Turn **IP security off** for this key (or whitelist Netlify's
+      addresses): Netlify's servers do not have fixed IP addresses, so requests would otherwise be blocked.
+   4. Add SMS credit (or use MSG91's startup credits if you qualify).
 3. **Netlify environment variables** (*Site configuration → Environment variables*):
 
    | Variable | Value |
    |---|---|
-   | `FIREBASE_PROJECT_ID` | Your Firebase project ID (same as `projectId` above) |
+   | `MSG91_AUTHKEY` | Your MSG91 auth key |
+   | `MSG91_TEMPLATE_ID` | Your MSG91 OTP template ID |
    | `ADMIN_TOKEN` | The staff pass key for the admin panel (at least 8 characters). Never put it in the code: this repository is public. |
    | `GOOGLE_CLIENT_ID` | Optional: your Google sign-in web client ID (the page already has one in `UNIPATH_CONFIG`) |
 
@@ -60,7 +63,7 @@ automatically when they apply; *Send documents* sends any new ones later.
 
 ## Settings in `index.html` (`UNIPATH_CONFIG`)
 
-- `firebase` – Firebase web app settings for SMS codes (see above).
+- `firebase` – optional fallback only (Firebase phone codes when the server is off). Leave empty when using MSG91.
 - `requirePhoneVerification` – `true` makes students verify their phone before applying through UniPath.
 - `applyEmail` / `applyWhatsApp` – only used when the server is off: where offline applications are sent.
 - `googleWebClientId` – Google sign-in.
