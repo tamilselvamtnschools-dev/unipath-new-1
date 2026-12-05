@@ -250,6 +250,7 @@ table{border-radius:12px;overflow:hidden}
 .gb{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 1rem "Inter",system-ui,sans-serif;cursor:pointer;margin-top:12px}
 .gb.gg{border:2px solid #4285f4;min-height:54px;font-size:1.05rem}.gb.p{background:var(--brand);color:var(--on-brand);border-color:var(--brand);margin-top:20px}.gb:disabled{opacity:.6}
 .gn{color:var(--muted);font-size:.83rem;margin-top:16px;line-height:1.5}#gm{color:var(--c-med);font-size:.88rem;margin-top:10px;min-height:1.2em}
+#welcome-google{margin-top:14px}.google-signin [role="status"]{font-size:.88rem;color:var(--muted);margin:0}.google-signin [role="status"]:not(:empty){margin-top:6px}
 .mw{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
 .mb{position:relative;background:color-mix(in srgb,var(--brand) 7%,var(--surface));border:1px solid var(--line);border-radius:14px;overflow:hidden}
 #wm{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none}
@@ -377,6 +378,7 @@ header#top .qk button:hover{background:rgba(255,255,255,.22);transform:translate
 <label for="wn" style="font-weight:600;font-size:.92rem;display:block;margin-top:18px">Your first name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
 <input id="wn" maxlength="40" autocomplete="given-name" placeholder="e.g. Priya" style="width:100%;margin-top:4px">
 <button class="gb p" id="wgo" type="button" style="margin-top:14px">Enter UniPath</button>
+<div id="welcome-google" class="google-signin" data-google-signin data-needs-backend hidden><div data-google-button></div><p role="status"></p></div>
 <button class="gb" id="wrs" type="button" style="margin-top:8px;min-height:42px">I have a backup: restore with my phone number</button>
 <div class="gn">Your profile, shortlist and files stay on this device. <span data-needs-backend>To keep them safe or move to another phone or computer, back up with your mobile number and a one-time code (OTP) in My Centre, then Backup.</span></div></div></div>
 
@@ -1307,7 +1309,6 @@ function enter(n,k){try{localStorage.setItem("up_u",JSON.stringify([n,k]))}catch
 function lock(){try{localStorage.removeItem("up_u");localStorage.removeItem("up_acct")}catch(e){}gate.hidden=false;who.hidden=true}
 window.upLock=lock;window.upEnter=function(email,name){enter(name||String(email||"").split("@")[0]||"Student","email")};
 who.onclick=function(){if(window.upSignOut)upSignOut();lock()};
-/* ===== Sign-in gate: Google or an email code. No guest, no unverified profile. ===== */
 (function(){var n=document.getElementById("wn"),go=document.getElementById("wgo"),rs=document.getElementById("wrs");
 function go_(then){var v=(n.value||"").trim().slice(0,40)||"Guest";enter(v,"guest");if(then)location.hash=then}
 go.onclick=function(){go_()};n.onkeydown=function(e){if(e.key==="Enter")go_()};
@@ -2064,7 +2065,7 @@ function acsv(){try{localStorage.setItem("up_acct",JSON.stringify({sess:AC.sess,
 function acset(j){AC.prefs=j.prefs||AC.prefs;if(j.vphone!==undefined)AC.vphone=j.vphone;acsv()}
 function acclear(){AC.sess="";AC.email="";AC.prefs={};AC.vphone="";AC.step="";AC.pstep="";try{localStorage.removeItem("up_acct")}catch(e){}if(window.upLock)upLock()}
 function acok(j){AC.sess=j.session;AC.email=j.email;AC.step="";acset(j);if(tab!=="apply")location.hash="#centre/account";if(j.code&&!BK.code&&confirm("Restore your saved UniPath data from your account to this device?"))bkrest(j.code,true);else{if(BK.code&&!j.code)bksave();draw()}}
-function gbox(){var c=window.UNIPATH_CONFIG||{};return '<div class="row" style="margin-top:6px"><span class="m">or</span></div><div class="row">'+(c.googleWebClientId?'<div id="g_btn" style="min-height:44px"></div>':'<button class="b" data-a="al_google">Continue with Google</button>')+'</div>'}
+function gbox(){return (window.UP_CONFIG||{}).backend&&(window.UNIPATH_CONFIG||{}).googleWebClientId?'<div class="google-signin" data-google-signin><p class="m">or</p><div data-google-button></div><p role="status"></p></div>':""}
 function acv2(){var p=AC.prefs||{},m=AC.msg?'<p class="m" role="status">'+esc(AC.msg)+'</p>':"";
 if(!AC.sess)return lpv(m);
 var wa=AC.vphone?'<p><span class="tg full">✓ Verified</span> <span class="notranslate">'+esc(AC.vphone)+'</span> <button class="b" data-a="ph_rm">Remove</button></p>':'<div class="row"><input id="ph_num" placeholder="+91XXXXXXXXXX" style="width:190px"><button class="b" data-a="ph_send">Send code by SMS</button></div>'+(AC.pstep==="code"?'<div class="row"><input id="ph_code" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="width:150px"><button class="b p" data-a="ph_ver">Verify number</button></div>':"");
@@ -2072,19 +2073,50 @@ return'<h2>Account &amp; alerts</h2><div class="c"><b>Signed in as <span class="
 VIEWS.account=acv2;window.upSession=function(j){AC.sess=j.session;AC.email=j.email;AC.step="";acset(j);if(j.code&&!BK.code&&confirm("Restore your saved UniPath data from your account to this device?"))bkrest(j.code,true);else if(BK.code&&!j.code)bksave();return j};
 window.upSignOut=function(){var s=AC.sess;AC.sess&&acall({action:"logout",session:s}).catch(function(){});acclear()};
 
-/* Google sign-in button (loads Google Identity Services only when a client ID is configured) */
-(function(){var cid=(window.UNIPATH_CONFIG||{}).googleWebClientId;if(!cid)return;var loading=false,ready=false;
-function init(){if(ready)return;ready=true;google.accounts.id.initialize({client_id:cid,callback:function(r){acall({action:"google",credential:r.credential}).then(acok).catch(function(er){AC.msg=er.message;draw()})}})}
-function paint(){var b=document.getElementById("g_btn");if(!b||b.firstChild)return;
-if(window.google&&google.accounts&&google.accounts.id){init();google.accounts.id.renderButton(b,{theme:"outline",size:"large",text:"continue_with",shape:"pill",width:260})}
-else if(!loading){loading=true;var s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=function(){paint()};s.onerror=function(){loading=false;b.innerHTML='<span class="m">Google sign-in could not load here. Use your phone number instead.</span>'};document.head.appendChild(s)}}
-new MutationObserver(paint).observe(ov,{childList:true,subtree:true});paint()})();
+(function(){var cid=(window.UNIPATH_CONFIG||{}).googleWebClientId;if(!cid)return;
+var welcome=document.getElementById("welcome-google"),loading=false,unavailable=false,ready=false,busy=false,message="";
+welcome.hidden=false;
+function signIn(result){
+if(busy||AC.sess||!result.credential)return;
+var fromWelcome=!gate.hidden;
+if(!fromWelcome&&tab==="apply"&&!ov.hidden)saveApplyProfile();
+busy=true;message="Signing in with Google…";paint();
+acall({action:"google",credential:result.credential}).then(function(account){
+message="";AC.msg="";window.upEnter(account.email,account.name);acok(account);
+if(fromWelcome)location.hash="#centre/account";
+}).catch(function(error){message=error.message||"Google sign-in didn’t finish. Try again.";}).finally(function(){busy=false;paint()});
+}
+function paint(){
+if((window.UP_CONFIG||{}).backend!==true)return;
+var areas=(gate.hidden?ov:gate).querySelectorAll("[data-google-signin]"),identity=window.google?.accounts?.id;
+areas.forEach(function(area){
+if(!area.clientWidth)return;
+var button=area.querySelector("[data-google-button]"),status=area.querySelector('[role="status"]');
+if(!identity&&!loading&&!unavailable){
+loading=true;
+var script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;
+script.onload=script.onerror=function(){loading=false;unavailable=!window.google?.accounts?.id;paint()};
+document.head.appendChild(script);
+}
+if(identity&&!button.firstChild){
+if(!ready){identity.initialize({client_id:cid,use_fedcm_for_button:true,callback:signIn});ready=true}
+identity.renderButton(button,{theme:"outline",size:"large",text:"continue_with",shape:"pill",width:Math.min(area.clientWidth,280)});
+}
+button.inert=busy;
+var text=message||(unavailable?"Google sign-in couldn’t load. Refresh to try again.":loading?"Loading Google sign-in…":"");
+if(status.textContent!==text)status.textContent=text;
+});
+}
+var observer=new MutationObserver(paint);
+observer.observe(ov,{childList:true,subtree:true});
+observer.observe(gate,{attributes:true,attributeFilter:["hidden"]});
+addEventListener("up-backend",paint);paint();
+})();
 
 ov.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||/INPUT|SELECT/.test(t.tagName))return;var a=t.dataset.a;if(a.indexOf("al_")!==0&&a.indexOf("ph_")!==0)return;
 var fail=function(er){AC.msg=er.message;draw()},v=function(i){var x=$("#"+i);return x?x.value.trim():""},S0={session:AC.sess};
 if(a==="al_req"){AC.em=v("al_email").toLowerCase();acall({action:"request",email:AC.em}).then(function(){AC.step="code";AC.msg="If the address is valid, a code and link are on their way. Check spam.";draw()}).catch(fail)}
 else if(a==="al_code"){acall({action:"verifycode",email:AC.em,code:v("al_code")}).then(acok).catch(fail)}
-else if(a==="al_google"){AC.msg="Google sign-in is not set up yet. Use your phone number for now.";draw()}
 else if(a==="al_out"){acall({action:"logout",session:AC.sess}).catch(function(){}).then(function(){acclear();draw()})}
 else if(a==="al_outall"){acall({action:"logoutall",session:AC.sess}).catch(function(){}).then(function(){acclear();draw()})}
 else if(a==="al_save"){acall({action:"prefs",session:AC.sess,prefs:{email:$("#al_em").checked,remind:$("#al_rm").checked,wa:$("#al_wa").checked}}).then(function(j){acset(j);AC.msg="Saved.";draw()}).catch(fail)}
@@ -2298,11 +2330,11 @@ function pvNeed(){if(!pvMode()||(pvMode()!=="server"&&pvCfg().requirePhoneVerifi
 
 /* ---- Sign in with a phone number (Account page) ---- */
 var LP={step:"",st:null,phone:"",msg:"",busy:false};
-function lpv(m,applying){var h=applying?'<div class="c"><b>Sign in to send your application</b><p class="m">Enter your mobile number. We text you a one-time code to sign in and verify the number on your application.</p>':'<h2>Account &amp; alerts</h2><div class="c"><b>Sign in</b><p class="m">No password. Sign in with your mobile number (we text you a code) or with Google. Signing in turns on automatic backup and lets you apply through UniPath.</p>';
-if(!pvMode())h+='<p class="m"><span class="tg part">Phone sign-in not available here</span> It works on the live UniPath website. You can use Google below.</p>';
+function lpv(m,applying){var google=gbox(),h=applying?'<div class="c"><b>Sign in to send your application</b><p class="m">Enter your mobile number to sign in and verify it with a one-time code.'+(google?' If you sign in with Google, you’ll still need to verify your number before sending your application.':'')+'</p>':'<h2>Account &amp; alerts</h2><div class="c"><b>Sign in</b><p class="m">Sign in with your mobile number'+(google?' or with Google':'')+'. Signing in turns on automatic backup and lets you apply through UniPath.</p>';
+if(!pvMode())h+='<p class="m"><span class="tg part">Phone sign-in not available here</span> It works on the live UniPath website.</p>';
 else if(LP.step==="code")h+='<p class="m">Code sent to <b class="notranslate">'+esc(LP.st.masked)+'</b>.</p><div class="row"><input id="lp_code" aria-label="SMS verification code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="6-digit code" style="width:160px"><button class="b p" data-a="lp_ver"'+(LP.busy?" disabled":"")+'>Verify and sign in</button><button class="b" data-a="lp_back">Change number</button></div>';
 else h+='<div class="row"><input id="lp_num" type="tel" autocomplete="tel" placeholder="98765 43210 or +44 7700 900123" value="'+esc(LP.phone||(applying?prof().phone:""))+'" aria-label="Mobile number" style="flex:1"><button class="b p" data-a="lp_send"'+(LP.busy?" disabled":"")+'>Text me a code</button></div><p class="m">India: type the 10 digits. Other countries: start with + and the country code.</p>';
-return h+gbox()+(LP.msg?'<p class="m" role="status" aria-live="polite">'+esc(LP.msg)+'</p>':"")+m+'</div>'}
+return h+google+(LP.msg?'<p class="m" role="status" aria-live="polite">'+esc(LP.msg)+'</p>':"")+m+'</div>'}
 function lpSend(){if(LP.busy)return;if(tab==="apply")saveApplyProfile();LP.phone=(($("#lp_num")||{}).value||"").trim();LP.busy=true;LP.msg="Sending code…";draw();fbStart(LP.phone).then(function(r){LP.st=r;LP.busy=false;LP.step="code";LP.msg="Code sent by SMS.";draw();setTimeout(function(){var i=$("#lp_code");if(i)i.focus()},50)}).catch(function(e){LP.busy=false;LP.msg=e.message;draw()})}
 function lpVer(){if(LP.busy)return;if(tab==="apply")saveApplyProfile();var c=($("#lp_code")||{}).value;LP.busy=true;LP.msg="Signing in…";draw();fbConfirm(LP.st,c).then(function(t){return acall(Object.assign({action:"phonelogin"},t))}).then(function(j){LP.step="";LP.st=null;LP.busy=false;LP.msg="";AC.msg="";var p=prof();if(j.phone){p.phone=j.phone;p.phoneVerified=j.phone;p.phoneVerifiedAt=new Date().toISOString().slice(0,10);save()}acok(j)}).catch(function(e){LP.busy=false;LP.msg=e.message;draw()})}
 ov.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(!t||!/^(lp_|ph_send$|ph_ver$)/.test(t.dataset.a))return;e.stopPropagation();var a=t.dataset.a;
@@ -2361,7 +2393,7 @@ if(window.UP_TL&&UP_TL.has(v)){UP_TL.set(v);if(web()&&!getCk()){}return}
 if(web()){viaCookie(v);return}
 alert("Translation needs the published https site. Open it online, then pick a language.")};
 })();</script>
-<script>(function(){var cid=(window.UNIPATH_CONFIG||{}).googleWebClientId||"";if(cid)return;var g=document.getElementById("g1");if(g)g.hidden=true;var x=document.querySelector("#gate .gc > div:nth-of-type(2)");if(x)x.textContent="Sign in with an email code";console.info("UniPath: Google sign-in is hidden because googleWebClientId is empty in UNIPATH_CONFIG.")})();</script><style>#ps{position:fixed;inset:0;z-index:9100;background:#eef3f6}#ps[hidden]{display:none}#ps iframe{width:100%;height:100%;border:0;display:block;background:#eef3f6}</style><div id="ps" hidden role="dialog" aria-label="Portfolio Studio"></div><script type="text/html" id="ps-src"><!DOCTYPE html>
+<style>#ps{position:fixed;inset:0;z-index:9100;background:#eef3f6}#ps[hidden]{display:none}#ps iframe{width:100%;height:100%;border:0;display:block;background:#eef3f6}</style><div id="ps" hidden role="dialog" aria-label="Portfolio Studio"></div><script type="text/html" id="ps-src"><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Portfolio Studio – UniPath World</title><meta name="description" content="Build a clean student portfolio for any university in minutes. 13 templates, live preview, save as PDF or download. Free, private, stored only on your device."><meta name="theme-color" content="#0b2455"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta property="og:title" content="Portfolio Studio – UniPath World"><meta property="og:description" content="Build a clean student portfolio for any university. 13 templates, live preview, free."><meta property="og:type" content="website"><meta name="twitter:card" content="summary"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
