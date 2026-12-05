@@ -116,7 +116,18 @@ export async function requireUser(t) {
 
 export function isAdmin(req) {
   const a = env("ADMIN_TOKEN"), h = req.headers.get("authorization") || "";
-  return !!a && a.length >= 16 && h.startsWith("Bearer ") && safeEqual(h.slice(7), a);
+  return !!a && a.length >= 8 && h.startsWith("Bearer ") && safeEqual(h.slice(7), a);
+}
+// Staff pass key check with a lockout: 8 wrong tries from one address blocks it for 15 minutes.
+export async function requireAdmin(req, context) {
+  const k = "adminfail/" + hash(ip(req, context)), r = await getJSON(k), win = 15 * 60 * 1000;
+  const blocked = r && Date.now() - r.t < win && r.n >= 8;
+  if (blocked) throw Object.assign(new Error("Too many wrong pass keys. Try again in 15 minutes."), { status: 429 });
+  if (isAdmin(req)) return;
+  if (!env("ADMIN_TOKEN")) throw Object.assign(new Error("The staff pass key is not set on the server yet (ADMIN_TOKEN)."), { status: 503 });
+  const n = r && Date.now() - r.t < win ? r : { n: 0, t: Date.now() };
+  n.n++; await setJSON(k, n);
+  throw Object.assign(new Error("The pass key is not correct."), { status: 401 });
 }
 
 // Simple per-key rate limit stored in Blobs (enough to stop casual abuse).

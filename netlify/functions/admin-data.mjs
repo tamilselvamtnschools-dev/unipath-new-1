@@ -1,6 +1,6 @@
 // Staff panel (My Centre > Admin): student applications and verified university data.
 // Every request needs "Authorization: Bearer <ADMIN_TOKEN>".
-import { handler, body, json, fail, getJSON, setJSON, del, listKeys, now, isAdmin } from "../lib/util.mjs";
+import { handler, body, json, fail, getJSON, setJSON, del, listKeys, now, requireAdmin } from "../lib/util.mjs";
 
 const AST = ["Received", "In review", "Needs more information", "Submitted to university", "Offer received", "Waitlisted", "Rejected"];
 const str = (v, n = 500) => String(v ?? "").slice(0, n);
@@ -14,7 +14,11 @@ async function all() {
   const apps = [];
   for (const k of await listKeys("apps/")) {
     const a = await getJSON(k);
-    if (a) apps.push({ id: a.id, name: a.name, email: a.email, phone: a.phone, key: a.key, docs: (a.docs || []).length, status: a.status, message: a.message || "", created: a.created });
+    if (a) {
+      const D = a.docs || [], ok = D.filter((d) => d.state === "verified").length, bad = D.filter((d) => d.state === "reupload").length, todo = D.length - ok - bad;
+      apps.push({ id: a.id, name: a.name, email: a.email, phone: a.phone, key: a.key, status: a.status, message: a.message || "", created: a.created,
+        docs: D.length ? D.length + (ok ? " · " + ok + " ✓" : "") + (bad ? " · " + bad + " to redo" : "") + (todo ? " · " + todo + " to check" : "") : "0", docsToCheck: todo });
+    }
   }
   apps.sort((x, y) => String(y.created).localeCompare(String(x.created)));
   const proposals = ((await getJSON("admin/proposals")) || []).filter((p) => p.state === "pending");
@@ -69,6 +73,18 @@ const actions = {
     if (p) { p.state = "rejected"; await setJSON("admin/proposals", P); await log("rejected", p.domain, p.field); }
     return all();
   },
+  // Verify one document: state "verified", "reupload" (student must send it again, with a note) or "pending".
+  async docstatus(b) {
+    const a = await getJSON("apps/" + str(b.id, 40).replace(/[^\w-]/g, ""));
+    if (!a) return fail("Application not found.", 404);
+    const d = (a.docs || []).find((x) => x.key === b.docKey);
+    if (!d) return fail("Document not found.", 404);
+    if (!["verified", "reupload", "pending"].includes(b.state)) return fail("Unknown document state.");
+    d.state = b.state; d.note = b.state === "reupload" ? str(b.note, 300) : ""; d.checkedAt = now();
+    a.updatedAt = now(); await setJSON("apps/" + a.id, a); await log("document " + b.state, a.id, d.name);
+    const { tokenHash, ...rest } = a;
+    return { application: rest };
+  },
   async delapp(b) {
     const id = str(b.id, 40).replace(/[^\w-]/g, "");
     for (const k of await listKeys("appdocs/" + id + "/")) await del(k);
@@ -77,8 +93,8 @@ const actions = {
   },
 };
 
-export default handler(async (req) => {
-  if (!isAdmin(req)) return fail("The admin token is not correct.", 401);
+export default handler(async (req, context) => {
+  await requireAdmin(req, context);
   if (req.method === "GET") return json(await all());
   if (req.method !== "POST") return fail("Method not allowed", 405);
   const b = await body(req, 100_000), fn = actions[b.action];

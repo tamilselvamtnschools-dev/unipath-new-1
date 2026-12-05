@@ -37,7 +37,7 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
    | Variable | Value |
    |---|---|
    | `FIREBASE_PROJECT_ID` | Your Firebase project ID (same as `projectId` above) |
-   | `ADMIN_TOKEN` | A long random password for staff, at least 16 characters (e.g. from a password manager) |
+   | `ADMIN_TOKEN` | The staff pass key for the admin panel (at least 8 characters). Never put it in the code: this repository is public. |
    | `GOOGLE_CLIENT_ID` | Optional: your Google sign-in web client ID (the page already has one in `UNIPATH_CONFIG`) |
 
 4. **Redeploy** (*Deploys → Trigger deploy*). Open the site, then *My Centre → Admin*, enter `ADMIN_TOKEN`, and press
@@ -45,9 +45,18 @@ Data is stored in **Netlify Blobs** (built into Netlify; nothing to sign up for)
 
 ## Staff admin panel
 
-My Centre → Admin → enter `ADMIN_TOKEN`. You can see every application, open the student's profile and documents,
-set a status (Received, In review, Needs more information, Submitted to university, Offer received, Waitlisted, Rejected)
-with a message, and the student sees it when they press *Check status*.
+Open the site's footer link **Staff login** (or `/#centre/admin`) and enter the staff pass key (`ADMIN_TOKEN`).
+After 8 wrong pass keys from one device, that device is locked out for 15 minutes.
+
+- **Applications:** every application sent through UniPath, newest first, with how many documents still need checking.
+- **View:** the student's full profile, statement of purpose, achievements and every uploaded document.
+- **Documents:** *Preview* (PDF, images, text), *Download*, *✓ Verify*, or *✗ Needs re-upload* with a note for the student.
+- **Status:** set Received, In review, Needs more information, Submitted to university, Offer received, Waitlisted
+  or Rejected, with a message.
+
+Students see the status, the message, how many documents were verified, and which ones to upload again when they tap
+*Check status*. Their vault documents (4 MB or smaller each, up to 30) and an application summary are uploaded
+automatically when they apply; *Send documents* sends any new ones later.
 
 ## Settings in `index.html` (`UNIPATH_CONFIG`)
 
